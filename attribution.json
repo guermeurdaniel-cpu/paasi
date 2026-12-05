@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-03T19:00:04Z",
+ "generated": "2026-12-05T00:01:29Z",
  "poids_date": "2026-08-12",
  "fonds": [
   {
@@ -1112,8 +1112,8 @@
     37.69
    ],
    "perf_ref_pct": -3.73,
-   "somme_contrib": -5.414,
-   "residu": 1.684,
+   "somme_contrib": -5.289,
+   "residu": 1.56,
    "poids_non_suivi": 3.87,
    "controles": {
     "CEBL.DE": -3.9
@@ -1194,10 +1194,10 @@
       98.16989,
       96.16468,
       97.58204,
-      97.74666
+      97.75542
      ],
-     "perf_pct": -2.25,
-     "contrib": -0.413
+     "perf_pct": -2.24,
+     "contrib": -0.411
     },
     {
      "libelle": "Chaine IA taiwanaise",
@@ -1275,7 +1275,7 @@
       82.20741,
       86.68303,
       82.6512,
-      86.30171
+      86.29864
      ],
      "perf_pct": -13.7,
      "contrib": -1.996
@@ -1356,10 +1356,10 @@
       84.31993,
       83.71941,
       85.23033,
-      86.00564
+      88.07901
      ],
-     "perf_pct": -13.99,
-     "contrib": -1.986
+     "perf_pct": -11.92,
+     "contrib": -1.692
     },
     {
      "libelle": "Coree hors memoire",
@@ -1438,10 +1438,10 @@
       79.05711,
       85.43725,
       82.82856,
-      90.68377
+      88.68473
      ],
-     "perf_pct": -9.32,
-     "contrib": -0.797
+     "perf_pct": -11.32,
+     "contrib": -0.967
     },
     {
      "libelle": "Chine — plateformes et banques",
