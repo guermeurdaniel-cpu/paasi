@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="world-icon.png">
+<title>Label Équilibre ESR — Moteurs du fonds</title>
+<style>
+  :root {
+    --bg: #10131a; --panel: #181c26; --txt: #e8eaf0; --dim: #8a91a3;
+    --pos: #2ecc71; --neg: #e74c3c; --line: #2a3040; --warn: #ffb547;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--txt);
+         font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+         padding: 12px 10px 34px; }
+  h1 { font-size: 17px; font-weight: 700; }
+  .sub { font-size: 11.5px; color: var(--dim); margin: 4px 0 10px; line-height: 1.5; }
+  .kpis { display: flex; gap: 8px; margin-bottom: 12px; }
+  .kpi { flex: 1; background: var(--panel); border-radius: 10px; padding: 8px 10px; }
+  .kpi .v { font-size: 16px; font-weight: 700; }
+  .kpi .l { font-size: 10px; color: var(--dim); margin-top: 2px; line-height: 1.3; }
+  .kpi .v.pos { color: var(--pos); } .kpi .v.neg { color: var(--neg); }
+  .panel { background: var(--panel); border-radius: 12px; padding: 12px 8px; }
+  canvas { display: block; width: 100%; }
+  /* pan-y : le defilement vertical reste au navigateur, on ne prend
+     que les gestes horizontaux et a deux doigts */
+  #graphe { touch-action: pan-y; }
+  .synth { background: var(--panel); border-radius: 12px; padding: 11px 12px;
+           font-size: 12.5px; line-height: 1.65; margin-bottom: 12px; }
+  .synth b { font-weight: 700; }
+  .synth .pos { color: var(--pos); } .synth .neg { color: var(--neg); }
+  .h2 { font-size: 12.5px; font-weight: 700; margin: 16px 0 6px;
+        display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .h2 .t { font-size: 12.5px; font-weight: 700; color: var(--txt); }
+  .h2 button { background: none; border: 0; color: var(--dim); font-size: 13px; }
+  .ech { background: var(--panel); border: 1px solid var(--line); color: var(--dim);
+         font-size: 10px; font-weight: 600; border-radius: 7px; padding: 4px 9px; }
+  .periode { background: var(--panel); border-radius: 12px; padding: 10px 14px 6px;
+             margin-bottom: 8px; }
+  .periode .lg { display: flex; justify-content: space-between;
+                 font-size: 10.5px; color: var(--dim); margin-bottom: 2px; }
+  .periode .lg b { color: var(--txt); font-size: 11.5px; }
+  input[type=range] { width: 100%; accent-color: #4da3ff; height: 26px; }
+  .aide { font-size: 10px; color: var(--dim); margin-top: 6px; line-height: 1.5; }
+  .upd { font-size: 10px; color: var(--dim); text-align: right; margin: -4px 0 8px; }
+  .upd button { background: none; border: 0; color: var(--dim); font-size: 12px;
+                padding: 0 0 0 6px; }
+  .foot { font-size: 10px; color: var(--dim); margin-top: 12px; line-height: 1.7; }
+  #status { font-size: 11px; color: var(--dim); padding: 24px; text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px;
+            font-size: 10.5px; color: var(--dim); }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px;
+              margin-right: 5px; vertical-align: -1px; }
+  .legend b { color: var(--txt); font-weight: 600; }
+  .tip { position: fixed; display: none; background: #000e; color: #fff;
+         font-size: 11px; padding: 7px 10px; border-radius: 8px;
+         pointer-events: none; z-index: 9; line-height: 1.5;
+         border: 1px solid #2a3040; }
+  .tip table { border-collapse: collapse; }
+  .tip td { padding: 0 0 0 9px; white-space: nowrap; }
+  .tip td:first-child { padding: 0; }
+  .tip th { font-size: 9px; color: #8a91a3; font-weight: 500; text-align: right;
+            padding: 0 0 2px 9px; }
+  .tip th:first-child { text-align: left; padding-left: 0; }
+  .tip .hd { font-weight: 700; margin-bottom: 3px; display: block; }
+  table.j { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.j th { color: var(--dim); font-weight: 500; font-size: 10px;
+               text-align: right; padding: 0 4px 5px; }
+  table.j th:first-child { text-align: left; }
+  table.j td { padding: 3px 4px; text-align: right; }
+  table.j td:first-child { text-align: left; color: var(--txt); }
+  table.j tr.tot td { border-top: 1px solid var(--line); padding-top: 6px;
+                      font-weight: 700; }
+  .avert { color: var(--warn); font-size: 10.5px; line-height: 1.5; margin-top: 8px; }
+  details { background: var(--panel); border-radius: 10px; margin-bottom: 6px;
+            padding: 9px 11px; }
+  details summary { font-size: 12px; font-weight: 600; cursor: pointer; list-style: none; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: "▸ "; color: var(--dim); }
+  details[open] summary::before { content: "▾ "; }
+  details p { font-size: 11.5px; color: var(--dim); line-height: 1.6; margin-top: 7px; }
+  details p b { color: var(--txt); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<h1 id="titre">Moteurs de l'indice</h1>
+<div class="sub" id="subtitle">Chargement…</div>
+<div class="upd" id="upd" style="display:none"></div>
+
+<div class="h2" id="hJour" style="display:none">
+  <span class="t">Aujourd'hui</span>
+  <button id="recJour">↻</button>
+</div>
+<div class="panel" id="jour" style="display:none">
+  <div style="font-size:11px;color:var(--dim)">Chargement des cours…</div>
+</div>
+
+<div class="periode" id="pPeriode" style="display:none">
+  <div class="lg"><span>Période</span><b id="lbPeriode">3 mois</b></div>
+  <input type="range" id="slPeriode" min="1" max="3" step="1" value="3">
+</div>
+
+<div class="kpis" id="kpis" style="display:none">
+  <div class="kpi"><div class="v" id="kPerf">–</div><div class="l" id="kLab">Fonds sur la période</div></div>
+  <div class="kpi"><div class="v" id="kSum">–</div><div class="l">Somme des contributions</div></div>
+  <div class="kpi"><div class="v" id="kRes">–</div><div class="l">Résidu (pts)</div></div>
+</div>
+
+<div class="synth" id="synth" style="display:none"></div>
+
+<div id="blocs" style="display:none">
+  <div class="h2">
+    <span class="t">VL base 100 et apport de chaque bloc</span>
+  </div>
+  <div class="panel"><canvas id="graphe"></canvas></div>
+  <div class="legend" id="legende"></div>
+  <div class="aide">
+    En bas, chaque courbe part de zéro et montre ce que le bloc a ajouté
+    ou retiré au fonds depuis le début de la période. Leur somme est
+    l'écart du fonds reconstruit à 100.<br>
+    Glissez horizontalement, ou appuyez simplement, pour lire une date :
+    part et valeur en points de chaque bloc. Deux doigts : la progression
+    propre de chaque bloc entre les deux dates et ce qu'il a apporté au
+    fonds. Le glissement vertical fait défiler la page normalement.
+  </div>
+
+  <div class="h2"><span class="t">Contribution de chaque bloc</span></div>
+  <div class="panel">
+    <div style="font-size:10px;color:var(--dim);padding:0 4px 8px;line-height:1.5">
+      Sous chaque nom : <b style="color:#e8eaf0">poids du bloc dans
+      l'indice de référence</b>, puis <b style="color:#e8eaf0">progression
+      propre du bloc</b> sur la période. La barre est le produit des deux,
+      c'est-à-dire la contribution en points.
+    </div>
+    <canvas id="barres"></canvas>
+  </div>
+</div>
+
+<div id="lexique" style="display:none">
+  <div class="h2"><span class="t">Que contient chaque bloc</span></div>
+  <div id="lexBody"></div>
+</div>
+
+<div class="foot" id="foot"></div>
+<div id="status">Chargement de attribution.json…</div>
+<div class="tip" id="tip"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var PROXY = "https://flat-bread-4d06.guermeur-daniel.workers.dev/?url=";
+  var SECOURS = "https://api.codetabs.com/v1/proxy/?quest=";
+
+  var COULEURS = ["#4da3ff", "#ffb547", "#2ecc71", "#e74c3c", "#b07cff",
+                  "#41d6c3", "#ff7ab8", "#d4c14a", "#7fd14a", "#ff8f5a",
+                  "#6b7488"];
+
+  var LEX_EQUILIBRE = {
+    "Actions monde — MSCI World":
+      "Le quart du fonds investi en grandes et moyennes valeurs des pays " +
+      "développés, aux trois quarts américaines : <b>Apple</b>, " +
+      "<b>Nvidia</b>, <b>Microsoft</b>, <b>Amazon</b>, <b>Alphabet</b>. " +
+      "C'est la poche la plus exposée à l'IA et au dollar : quand le dollar " +
+      "baisse face à l'euro, elle perd mécaniquement, même à Wall Street " +
+      "stable. Suivie par l'ETF iShares Core MSCI World (EUNL).",
+    "Actions zone euro — MSCI EMU":
+      "Le deuxième quart : les grandes valeurs de la zone euro, sans risque " +
+      "de change. <b>ASML</b>, <b>SAP</b>, <b>LVMH</b>, <b>Siemens</b>, " +
+      "<b>Schneider</b>, <b>TotalEnergies</b>, <b>Allianz</b>, " +
+      "<b>Sanofi</b>. Plus de banques, d'industrie et de luxe que le World, " +
+      "beaucoup moins de technologie. Suivie par l'ETF iShares Core MSCI " +
+      "EMU (SXR7).",
+    "Obligations euro — Euro Aggregate":
+      "La moitié du fonds : obligations à taux fixe en euros, de bonne " +
+      "qualité, dont environ deux tiers d'États (<b>Allemagne</b>, " +
+      "<b>France</b>, <b>Italie</b>, <b>Espagne</b>) et d'agences, le " +
+      "reste en entreprises. Sensibilité d'environ 6 à 7 : une hausse de " +
+      "1 point des taux longs fait perdre autour de 6 à 7 % à cette poche, " +
+      "soit plus de 3 points au fonds. C'est donc la BCE et le Bund, plus " +
+      "que les marchés actions, qui la font bouger. Suivie par l'ETF SPDR " +
+      "Bloomberg Euro Aggregate (SYBA), à défaut l'ETF iShares € Aggregate."
+  };
+
+  var LEXIQUES = { equilibre: LEX_EQUILIBRE };
+  var TITRES = { equilibre: "Label Équilibre ESR — Moteurs du fonds" };
+  var CLE = "equilibre";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var dpr = window.devicePixelRatio || 1;
+
+  function fmt(v, d) {
+    if (v === null || v === undefined || isNaN(v)) return "–";
+    var s = Math.abs(v).toFixed(d === undefined ? 2 : d).replace(".", ",");
+    return (v > 0 ? "+" : v < 0 ? "−" : "") + s;
+  }
+  function num(v, d) {
+    if (v === null || v === undefined || isNaN(v)) return "–";
+    return v.toFixed(d === undefined ? 2 : d).replace(".", ",");
+  }
+  function jour(iso) { var p = iso.split("-"); return p[2] + "/" + p[1]; }
+  function classe(v) { return v >= 0 ? "pos" : "neg"; }
+  function court(s) {
+    var t = String(s).split(" —")[0];
+    return t.length > 20 ? t.slice(0, 19) + "…" : t;
+  }
+  function coul(v) { return v >= 0 ? "#2ecc71" : "#e74c3c"; }
+
+  function prepareCanvas(cv, hauteur) {
+    var l = cv.parentNode.clientWidth - 16;
+    cv.width = l * dpr;
+    cv.height = hauteur * dpr;
+    cv.style.height = hauteur + "px";
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx: ctx, w: l, h: hauteur };
+  }
+
+  // ==================================================================
+  // Calcul de la fenetre choisie
+  // ==================================================================
+  var MOIS = 3;           // 1, 2 ou 3
+
+  function fenetre(f) {
+    var n = f.dates.length;
+    // ~22 cotations par mois
+    var voulu = Math.round(MOIS * 22);
+    var i0 = Math.max(0, n - 1 - voulu);
+    var dates = f.dates.slice(i0);
+    var m = dates.length;
+
+    var series = f.agregats.map(function (a) {
+      var ratio = [];
+      if (a.cours && a.cours.length === n && a.cours[i0]) {
+        var base = a.cours[i0];
+        for (var i = 0; i < m; i++) ratio.push(a.cours[i0 + i] / base);
+      } else {
+        for (var j = 0; j < m; j++) ratio.push(1);
+      }
+      return { a: a, ratio: ratio,
+               pts: ratio.map(function (r) { return a.poids * r; }) };
+    });
+
+    var rec = [], part = [];
+    for (var i2 = 0; i2 < m; i2++) {
+      var s = 0;
+      for (var k = 0; k < series.length; k++) s += series[k].pts[i2];
+      rec.push(s);
+    }
+    series.forEach(function (S) {
+      S.part = S.pts.map(function (p, i3) { return p / rec[i3] * 100; });
+      // apport cumule dans l'indice, en points : nul au premier jour
+      S.contrib = S.ratio.map(function (r) { return S.a.poids * (r - 1); });
+    });
+
+    var P0 = f.prix_ref[i0];
+    var reel = [];
+    for (i2 = 0; i2 < m; i2++) reel.push(f.prix_ref[i0 + i2] / P0 * 100);
+
+    var perfReel = reel[m - 1] - 100;
+    var somme = 0;
+    series.forEach(function (S) {
+      if (S.a.suivi) somme += S.a.poids * (S.ratio[m - 1] - 1);
+    });
+
+    return { i0: i0, dates: dates, m: m, series: series, rec: rec,
+             reel: reel, prixDeb: P0, prixFin: f.prix_ref[n - 1],
+             perfReel: perfReel, somme: somme, residu: perfReel - somme };
+  }
+
+  // ==================================================================
+  // Graphe : indice base 100 (haut) + parts non empilees (bas)
+  // ==================================================================
+  var E = null;
+
+  function dessineGraphe(cv, f, W) {
+    var hA = 150, gap = 26, hB = 170;
+    var g = prepareCanvas(cv, hA + gap + hB + 24);
+    var ctx = g.ctx, w = g.w;
+    var mg = { g: 40, d: 8 };
+    var lx = w - mg.g - mg.d;
+    var yA = 12, yB = yA + hA + gap;
+    var m = W.m;
+    var X = function (i) { return mg.g + (i / (m - 1)) * lx; };
+
+    function cadre(y0, hh, min, max, dec, titre) {
+      if (max === min) max = min + 1;
+      var Y = function (v) { return y0 + (1 - (v - min) / (max - min)) * hh; };
+      ctx.strokeStyle = "#2a3040"; ctx.fillStyle = "#8a91a3";
+      ctx.font = "9.5px -apple-system, sans-serif";
+      ctx.textAlign = "right"; ctx.textBaseline = "middle"; ctx.lineWidth = 1;
+      for (var k = 0; k <= 4; k++) {
+        var v = min + (max - min) * k / 4, y = Y(v);
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath(); ctx.moveTo(mg.g, y); ctx.lineTo(w - mg.d, y); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillText(num(v, dec), mg.g - 5, y);
+      }
+      ctx.textAlign = "left"; ctx.textBaseline = "top";
+      ctx.fillStyle = "#6b7488";
+      ctx.font = "9.5px -apple-system, sans-serif";
+      ctx.fillText(titre, mg.g + 3, y0 + 2);
+      return Y;
+    }
+
+    function ligne(Y, tab, couleur, ep, pointille) {
+      ctx.strokeStyle = couleur; ctx.lineWidth = ep;
+      if (pointille) ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(X(0), Y(tab[0]));
+      for (var i = 1; i < m; i++) ctx.lineTo(X(i), Y(tab[i]));
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // --- haut : indice base 100 ---
+    var tous = W.rec.concat(W.reel);
+    var mn = Math.min.apply(null, tous), mx = Math.max.apply(null, tous);
+    var p = (mx - mn) * 0.12 || 1;
+    var YA = cadre(yA, hA, mn - p, mx + p, 1, "VL base 100");
+    ctx.strokeStyle = "#2a3040"; ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(mg.g, YA(100)); ctx.lineTo(w - mg.d, YA(100)); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ligne(YA, W.reel, "#ffffff", 2.2, false);
+    ligne(YA, W.rec, "#8a91a3", 1.4, true);
+
+    // --- bas : apport cumule de chaque secteur, en points d'indice ---
+    var bmn = 0, bmx = 0;
+    W.series.forEach(function (S) {
+      S.contrib.forEach(function (v) {
+        if (v < bmn) bmn = v;
+        if (v > bmx) bmx = v;
+      });
+    });
+    var pb = (bmx - bmn) * 0.10 || 0.5;
+    var YB = cadre(yB, hB, bmn - pb, bmx + pb, 2,
+                   "apport de chaque bloc (points)");
+    ctx.strokeStyle = "#5a6478"; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mg.g, YB(0)); ctx.lineTo(w - mg.d, YB(0)); ctx.stroke();
+    W.series.forEach(function (S, s) {
+      ligne(YB, S.contrib, COULEURS[s % COULEURS.length],
+            S.a.suivi ? 1.7 : 1.1, !S.a.suivi);
+    });
+
+    // --- axe des dates ---
+    ctx.fillStyle = "#8a91a3";
+    ctx.font = "9.5px -apple-system, sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "top";
+    [0, Math.floor((m - 1) / 2), m - 1].forEach(function (i) {
+      ctx.fillText(jour(W.dates[i]), X(i), yB + hB + 5);
+    });
+
+    E = { f: f, W: W, X: X, mg: mg, lx: lx, yA: yA, hA: hA, yB: yB, hB: hB,
+          cv: cv, m: m, YA: YA, YB: YB };
+    return W;
+  }
+
+  function legende(W) {
+    $("legende").innerHTML =
+      '<span><i style="background:#ffffff"></i><b>VL réelle</b></span>' +
+      '<span><i style="background:#8a91a3"></i><b>reconstruit</b></span>' +
+      W.series.map(function (S, n) {
+        return '<span><i style="background:' + COULEURS[n % COULEURS.length] +
+               '"></i><b>' + court(S.a.libelle) + "</b> " +
+               num(S.a.poids, 1) + " %" +
+               (S.a.suivi ? "" : " (figé)") + "</span>";
+      }).join("");
+  }
+
+  // ==================================================================
+  // Interaction
+  // ==================================================================
+  var curseurs = [];
+
+  function indexDepuisX(clientX) {
+    var r = E.cv.getBoundingClientRect();
+    var i = Math.round(((clientX - r.left - E.mg.g) / E.lx) * (E.m - 1));
+    return Math.max(0, Math.min(E.m - 1, i));
+  }
+
+  function traceCurseurs() {
+    if (!E) return;
+    var ctx = E.cv.getContext("2d");
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var haut = E.yA, bas = E.yB + E.hB;
+    if (curseurs.length === 2) {
+      var xa = E.X(Math.min(curseurs[0], curseurs[1]));
+      var xb = E.X(Math.max(curseurs[0], curseurs[1]));
+      ctx.fillStyle = "rgba(255,255,255,0.10)";
+      ctx.fillRect(xa, haut, xb - xa, bas - haut);
+    }
+    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.2;
+    curseurs.forEach(function (i) {
+      ctx.beginPath();
+      ctx.moveTo(E.X(i), haut);
+      ctx.lineTo(E.X(i), bas);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+
+  function tableau(entetes, lignes) {
+    var html = "<table><tr><th>" + entetes.join("</th><th>") + "</th></tr>";
+    lignes.forEach(function (l) {
+      html += '<tr><td><i style="display:inline-block;width:7px;height:7px;' +
+              "border-radius:2px;margin-right:5px;background:" + l.c +
+              '"></i>' + court(l.n) + "</td>";
+      l.v.forEach(function (c) {
+        html += '<td style="color:' + (c.col || "#e8eaf0") + '">' + c.t + "</td>";
+      });
+      html += "</tr>";
+    });
+    return html + "</table>";
+  }
+
+  function majBulle(pts) {
+    if (!E) return;
+    var tip = $("tip"), W = E.W;
+
+    if (pts.length >= 2) {
+      var i1 = indexDepuisX(pts[0].clientX), i2 = indexDepuisX(pts[1].clientX);
+      if (i1 > i2) { var t = i1; i1 = i2; i2 = t; }
+      curseurs = [i1, i2];
+      var baseRec = W.rec[i1];
+      var lignes = W.series.map(function (S, s) {
+        var perfPropre = (S.ratio[i2] / S.ratio[i1] - 1) * 100;
+        var apport = (S.pts[i2] - S.pts[i1]) / baseRec * 100;
+        return { n: S.a.libelle, c: COULEURS[s % COULEURS.length],
+                 pp: perfPropre, ap: apport };
+      }).sort(function (a, b) { return b.ap - a.ap; })
+        .map(function (l) {
+          return { n: l.n, c: l.c, v: [
+            { t: fmt(l.pp, 2) + " %", col: coul(l.pp) },
+            { t: fmt(l.ap, 2) + " pt", col: coul(l.ap) }
+          ] };
+        });
+      var totRec = (W.rec[i2] / baseRec - 1) * 100;
+      var totReel = (W.reel[i2] / W.reel[i1] - 1) * 100;
+      tip.innerHTML = '<span class="hd">Du ' + jour(W.dates[i1]) + " au " +
+        jour(W.dates[i2]) + " · VL <span style='color:" + coul(totReel) +
+        "'>" + fmt(totReel, 2) + " %</span> · reconstruit <span style='color:" +
+        coul(totRec) + "'>" + fmt(totRec, 2) + " %</span></span>" +
+        tableau(["Bloc", "Progr.", "Apport"], lignes);
+    } else {
+      var i = indexDepuisX(pts[0].clientX);
+      curseurs = [i];
+      var lg = W.series.map(function (S, s) {
+        return { n: S.a.libelle, c: COULEURS[s % COULEURS.length],
+                 ap: S.contrib[i], pa: S.part[i] };
+      }).sort(function (a, b) { return b.ap - a.ap; })
+        .map(function (l) {
+          return { n: l.n, c: l.c, v: [
+            { t: fmt(l.ap, 2) + " pt", col: coul(l.ap) },
+            { t: num(l.pa, 1) + " %", col: "#8a91a3" }
+          ] };
+        });
+      tip.innerHTML = '<span class="hd">' + jour(W.dates[i]) +
+        " · VL " + num(W.reel[i], 2) + " · reconstruit " +
+        num(W.rec[i], 2) + "</span>" +
+        tableau(["Bloc", "Apport", "Part"], lg);
+    }
+
+    tip.style.display = "block";
+    var r = E.cv.getBoundingClientRect();
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var gx = Math.min(window.innerWidth - tw - 6,
+                      Math.max(6, pts[0].clientX - tw / 2));
+    var gy = r.top - th - 8;
+    if (gy < 6) gy = Math.min(window.innerHeight - th - 6, r.bottom + 8);
+    tip.style.left = gx + "px";
+    tip.style.top = gy + "px";
+
+    redessine();
+  }
+
+  function redessine() {
+    var f = bloc();
+    if (!f) return null;
+    var W = fenetre(f);
+    dessineGraphe($("graphe"), f, W);
+    traceCurseurs();
+    return W;
+  }
+
+  function brancheGestes() {
+    var cv = $("graphe"), tip = $("tip");
+    var depart = null;      // point de contact initial
+    var mode = null;        // null = indecis, "lecture" ou "defilement"
+
+    function pts(ev) {
+      if (ev.touches && ev.touches.length) return [].slice.call(ev.touches, 0, 2);
+      return [ev];
+    }
+    function off() {
+      tip.style.display = "none";
+      curseurs = [];
+      depart = null;
+      mode = null;
+      redessine();
+    }
+    function visible() { return tip.style.display === "block"; }
+
+    cv.addEventListener("touchstart", function (ev) {
+      if (!E) return;
+      if (ev.touches.length >= 2) {          // deux doigts : lecture immediate
+        mode = "lecture";
+        majBulle(pts(ev));
+        if (ev.cancelable) ev.preventDefault();
+        return;
+      }
+      if (visible()) { off(); return; }      // un appui referme la bulle
+      mode = null;                           // on attend de voir le mouvement
+      depart = { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+    }, { passive: false });
+
+    cv.addEventListener("touchmove", function (ev) {
+      if (!E) return;
+      if (ev.touches.length >= 2) mode = "lecture";
+      if (mode === null) {
+        if (!depart) return;
+        var dx = Math.abs(ev.touches[0].clientX - depart.x);
+        var dy = Math.abs(ev.touches[0].clientY - depart.y);
+        if (dx < 8 && dy < 8) return;        // trop tot pour trancher
+        // horizontal -> lecture ; vertical -> on laisse defiler la page
+        mode = dx > dy ? "lecture" : "defilement";
+      }
+      if (mode !== "lecture") return;
+      majBulle(pts(ev));
+      if (ev.cancelable) ev.preventDefault();
+    }, { passive: false });
+
+    cv.addEventListener("touchend", function (ev) {
+      if (ev.touches && ev.touches.length > 0) return;
+      if (mode === null && depart) {         // appui simple, sans glissement
+        mode = "lecture";
+        majBulle([{ clientX: depart.x, clientY: depart.y }]);
+        depart = null;
+        return;                              // la bulle reste affichee
+      }
+      off();
+    });
+
+    cv.addEventListener("mousemove", function (ev) {
+      if (!E) return;
+      majBulle([ev]);
+    });
+    cv.addEventListener("mouseleave", off);
+  }
+
+  // ==================================================================
+  // Barres de contribution
+  // ==================================================================
+  function dessineBarres(cv, W) {
+    var lignes = W.series.filter(function (S) { return S.a.suivi; })
+      .map(function (S) {
+        return { nom: S.a.libelle, poids: S.a.poids,
+                 perf: (S.ratio[W.m - 1] - 1) * 100,
+                 contrib: S.a.poids * (S.ratio[W.m - 1] - 1) };
+      });
+    lignes.sort(function (a, b) { return b.contrib - a.contrib; });
+
+    var hLigne = 26;
+    var g = prepareCanvas(cv, lignes.length * hLigne + 14);
+    var ctx = g.ctx, w = g.w;
+    var xLab = 132, dispo = w - xLab - 44;
+
+    var max = 0;
+    lignes.forEach(function (a) { max = Math.max(max, Math.abs(a.contrib)); });
+    if (max === 0) max = 1;
+    var zero = xLab + dispo / 2, ech = (dispo / 2) / max;
+
+    ctx.strokeStyle = "#2a3040"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(zero, 4); ctx.lineTo(zero, g.h - 6); ctx.stroke();
+
+    lignes.forEach(function (a, i) {
+      var y = 8 + i * hLigne, lg = a.contrib * ech;
+      ctx.fillStyle = coul(a.contrib);
+      ctx.fillRect(lg >= 0 ? zero : zero + lg, y + 2, Math.abs(lg), 13);
+
+      ctx.fillStyle = "#e8eaf0";
+      ctx.font = "600 11px -apple-system, sans-serif";
+      ctx.textAlign = "right"; ctx.textBaseline = "middle";
+      ctx.fillText(court(a.nom), xLab - 8, y + 9);
+
+      ctx.fillStyle = coul(a.contrib);
+      ctx.font = "700 11px -apple-system, sans-serif";
+      ctx.textAlign = lg >= 0 ? "left" : "right";
+      ctx.fillText(fmt(a.contrib), lg >= 0 ? zero + lg + 5 : zero + lg - 5, y + 9);
+
+      ctx.fillStyle = "#8a91a3";
+      ctx.font = "10px -apple-system, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(num(a.poids, 1) + " %  ·  " + fmt(a.perf, 1) + " %",
+                   xLab - 8, y + 21);
+    });
+  }
+
+  // ==================================================================
+  // Synthese
+  // ==================================================================
+  function synthese(f, W) {
+    var l = W.series.filter(function (S) { return S.a.suivi; })
+      .map(function (S) {
+        return { nom: S.a.libelle,
+                 contrib: S.a.poids * (S.ratio[W.m - 1] - 1) };
+      })
+      .sort(function (a, b) { return b.contrib - a.contrib; });
+    function liste(t) {
+      return t.map(function (a) {
+        return "<b>" + court(a.nom).toLowerCase() + "</b> " +
+               '<span class="' + classe(a.contrib) + '">' +
+               fmt(a.contrib) + " pt</span>";
+      }).join(", ");
+    }
+    var porte = l.filter(function (a) { return a.contrib >= 0; });
+    var freine = l.filter(function (a) { return a.contrib < 0; }).reverse();
+
+    var s = "Sur " + MOIS + " mois, " + f.ref_ticker +
+            ' fait <b class="' + classe(W.perfReel) + '">' +
+            fmt(W.perfReel) + " %</b>, contre " + fmt(W.somme) +
+            " % pour son indice de référence. ";
+    if (porte.length) s += "Ce qui porte : " + liste(porte) + ". ";
+    if (freine.length) s += "Ce qui freine : " + liste(freine) + ". ";
+    s += "La gestion propre du fonds " +
+         (W.residu >= 0 ? "ajoute " : "retire ") +
+         '<b class="' + classe(W.residu) + '">' +
+         fmt(Math.abs(W.residu)).replace("+", "") + " pt</b> par rapport " +
+         "à l'indice (dosage des actions, sélection ISR, frais).";
+    return s;
+  }
+
+  // ==================================================================
+  // Bloc journee
+  // ==================================================================
+  function viaProxy(url, secours) {
+    return fetch((secours ? SECOURS : PROXY) + encodeURIComponent(url),
+                 { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    });
+  }
+
+  function cotation(ticker) {
+    var u = "https://query1.finance.yahoo.com/v8/finance/chart/" + ticker +
+            "?range=1d&interval=5m";
+    return viaProxy(u, false)
+      .catch(function () { return viaProxy(u, true); })
+      .then(function (j) {
+        var m = j.chart.result[0].meta;
+        var prev = m.chartPreviousClose || m.previousClose;
+        var last = m.regularMarketPrice;
+        if (!prev || !last) throw new Error("cotation absente");
+        return { perf: (last / prev - 1) * 100, prix: last,
+                 t: m.regularMarketTime || 0 };
+      });
+  }
+
+  function heure(ts) {
+    if (!ts) return "–";
+    var d = new Date(ts * 1000);
+    return ("0" + d.getHours()).slice(-2) + "h" + ("0" + d.getMinutes()).slice(-2);
+  }
+
+  function chargeJour(f) {
+    var cible = $("jour");
+    // un agregat n'est utilisable en intraday que s'il tient en un seul
+    // instrument cote en euros : c'est le cas du Monde, pas de l'Asie
+    var suivis = f.agregats.filter(function (a) {
+      return a.instruments && a.instruments.length === 1 && a.suivi;
+    }).map(function (a) {
+      return { libelle: a.libelle, poids: a.poids, ticker: a.instruments[0] };
+    });
+    var res = {}, tsMax = 0, refPerf = null, refTs = 0, refPrix = null;
+
+    function rendre(fini) {
+      var somme = 0, html = "";
+      html += '<table class="j"><tr><th>Secteur</th><th>Poids</th>' +
+              "<th>Var.</th><th>Contrib.</th><th>Coté</th></tr>";
+      var lignes = suivis.map(function (a) {
+        var r = res[a.ticker];
+        return { a: a, c: r ? a.poids * r.perf / 100 : null, r: r };
+      }).sort(function (x, y) {
+        if (x.c === null) return 1;
+        if (y.c === null) return -1;
+        return y.c - x.c;
+      });
+      lignes.forEach(function (o) {
+        if (o.c !== null) somme += o.c;
+        html += "<tr><td>" + court(o.a.libelle) + "</td>" +
+                '<td style="color:#8a91a3">' + num(o.a.poids, 1) + "</td>" +
+                (o.r ? '<td style="color:' + coul(o.r.perf) + '">' + fmt(o.r.perf) + " %</td>" +
+                       '<td style="color:' + coul(o.c) + '">' + fmt(o.c) + "</td>" +
+                       '<td style="color:#8a91a3">' + heure(o.r.t) + "</td>"
+                     : '<td colspan="3" style="color:#8a91a3">…</td>') +
+                "</tr>";
+      });
+      html += '<tr class="tot"><td>Somme des contributions</td><td></td><td></td>' +
+              '<td style="color:' + coul(somme) + '">' + fmt(somme) + "</td><td></td></tr>";
+      if (refPerf !== null) {
+        html += '<tr class="tot" style="border:0"><td>' + f.ref_ticker + " constaté" +
+                (refPrix ? " · " + num(refPrix, 3) + " €" : "") + "</td><td></td>" +
+                '<td style="color:' + coul(refPerf) + '">' + fmt(refPerf) + " %</td>" +
+                '<td style="color:' + coul(refPerf - somme) + '">' +
+                fmt(refPerf - somme) + "</td>" +
+                '<td style="color:#8a91a3">' + heure(refTs) + "</td></tr>";
+      }
+      html += "</table>";
+      html += '<div style="font-size:10px;color:#8a91a3;margin-top:7px;' +
+              'line-height:1.5">Contributions en points de pourcentage de ' +
+              "l'indice. Dernière colonne : heure de la dernière cotation.</div>";
+      if (fini && tsMax) {
+        var dd = new Date(tsMax * 1000);
+        if (dd.getHours() * 60 + dd.getMinutes() < 15 * 60 + 30) {
+          html += '<div class="avert">Avant 15h30, les Bourses américaines ' +
+                  "sont fermées : ces ETF cotent sur des estimations de " +
+                  "teneurs de marché, avec peu de transactions. Les chiffres " +
+                  "ci-dessus ne sont pas encore significatifs.</div>";
+        }
+      }
+      cible.innerHTML = html;
+    }
+
+    rendre(false);
+
+    var chaine = cotation(f.ref_ticker).then(function (r) {
+      refPerf = r.perf; refTs = r.t; refPrix = r.prix;
+      if (r.t > tsMax) tsMax = r.t;
+      rendre(false);
+    }).catch(function () {});
+
+    suivis.forEach(function (a) {
+      chaine = chaine.then(function () {
+        return cotation(a.ticker).then(function (r) {
+          res[a.ticker] = r;
+          if (r.t > tsMax) tsMax = r.t;
+          rendre(false);
+        }).catch(function () {});
+      });
+    });
+
+    chaine.then(function () { rendre(true); });
+  }
+
+  // ==================================================================
+  // Rendu general
+  // ==================================================================
+  var donnees = null;
+
+  function bloc() {
+    var f = null;
+    if (!donnees) return null;
+    donnees.fonds.forEach(function (x) { if (x.cle === CLE) f = x; });
+    return f;
+  }
+
+  function majPeriode() {
+    var f = bloc();
+    if (!f) return;
+    var W = redessine();
+    legende(W);
+    dessineBarres($("barres"), W);
+    $("synth").innerHTML = synthese(f, W);
+
+    $("kPerf").textContent = fmt(W.perfReel) + " %";
+    $("kPerf").className = "v " + classe(W.perfReel);
+    $("kSum").textContent = fmt(W.somme) + " pt";
+    $("kSum").className = "v " + classe(W.somme);
+    $("kRes").textContent = fmt(W.residu) + " pt";
+    $("kRes").className = "v " + (Math.abs(W.residu) < 0.5 ? "pos" : "neg");
+
+    $("subtitle").innerHTML =
+      "Décomposition de " + f.ref_ticker + " du " +
+      jour(W.dates[0]) + " au " + jour(W.dates[W.m - 1]) + " (" + W.m +
+      " cotations).<br>Tous les instruments sont cotés en euros.";
+  }
+
+  function rendu() {
+    var f = bloc();
+    if (!f) {
+      $("status").textContent = "Bloc " + CLE + " absent de attribution.json.";
+      return;
+    }
+    if (!f.prix_ref || !f.agregats[0].hasOwnProperty("cours")) {
+      $("status").textContent =
+        "attribution.json est à l'ancien format : relancez le workflow " +
+        "avec la nouvelle version de attribution.py.";
+      return;
+    }
+
+    $("status").style.display = "none";
+    $("kpis").style.display = "flex";
+    $("pPeriode").style.display = "block";
+    ["synth", "blocs", "upd", "lexique"].forEach(function (id) {
+      $(id).style.display = "block";
+    });
+    var jourPossible = (CLE === "world");
+    $("hJour").style.display = jourPossible ? "flex" : "none";
+    $("jour").style.display = jourPossible ? "block" : "none";
+
+    $("upd").innerHTML = "Calculé le " + donnees.generated.slice(0, 10) +
+                         ' <button id="rec">↻</button>';
+    $("rec").onclick = charge;
+
+    $("slPeriode").oninput = function () {
+      MOIS = parseInt(this.value, 10);
+      $("lbPeriode").textContent = MOIS + (MOIS > 1 ? " mois" : " mois");
+      majPeriode();
+    };
+
+    $("titre").textContent = TITRES[CLE];
+    $("kLab").textContent = f.ref_ticker + " sur la période";
+    var LEX = LEXIQUES[CLE] || {};
+    $("lexBody").innerHTML = f.agregats.map(function (a) {
+      var t = LEX[a.libelle];
+      if (!t) return "";
+      return "<details><summary>" + a.libelle + " — " + num(a.poids, 1) +
+             " %</summary><p>" + t + "</p></details>";
+    }).join("");
+
+    var temoins = Object.keys(f.controles || {}).map(function (k) {
+      return k + " " + fmt(f.controles[k]) + " %";
+    }).join(", ");
+
+    $("foot").innerHTML =
+      "En haut, courbe blanche : la valeur liquidative réelle du fonds " +
+      "(relevée par mes-actions, publiée par Amundi avec un à deux jours de " +
+      "retard), ramenée à 100 au début de la période ; courbe grise " +
+      "pointillée : son indice de référence reconstruit à partir de trois " +
+      "ETF. L'écart entre les deux est le résidu : il mesure la gestion " +
+      "propre du fonds (dosage tactique des actions entre 35 et 65 %, " +
+      "sélection ISR, frais), pas une erreur de calcul." +
+      "<br>En bas, apport cumulé de chaque bloc, en points : " +
+      "poids du bloc × sa progression depuis le début de la période." +
+      "<br>Pondérations : indice de référence officiel du fonds, 25 % MSCI " +
+      "World + 25 % MSCI EMU + 50 % Bloomberg Euro Aggregate. Instruments : " +
+      f.agregats.map(function (a) { return a.instruments.join(", "); })
+        .join(" · ") + "." +
+      (temoins ? "<br>Témoin indépendant sur la fenêtre complète : " +
+                 temoins + "." : "");
+
+    majPeriode();
+    if (jourPossible) {
+      chargeJour(f);
+      $("recJour").onclick = function () { chargeJour(f); };
+    }
+  }
+
+  function charge() {
+    $("status").style.display = "block";
+    $("status").textContent = "Chargement…";
+    fetch("attribution.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (j) { donnees = j; rendu(); })
+      .catch(function (e) {
+        $("status").textContent = "Erreur de chargement : " + e.message;
+      });
+  }
+
+  var minuteur = null;
+  window.addEventListener("resize", function () {
+    clearTimeout(minuteur);
+    minuteur = setTimeout(function () { if (donnees) majPeriode(); }, 250);
+  });
+
+  brancheGestes();
+  charge();
+})();
+</script>
+</body>
+</html>
