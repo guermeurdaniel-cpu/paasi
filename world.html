@@ -226,7 +226,19 @@
     "Autres (immobilier, divers)":
       "Essentiellement l'immobilier coté (REIT). Poids trop faible pour " +
       "justifier un instrument de suivi dédié : son cours est figé et son " +
-      "évolution réelle tombe dans le résidu."
+      "évolution réelle tombe dans le résidu.",
+    "Effet de change — dollar, yen, livre…":
+      "Ce que les monnaies ont ajouté ou retiré, vu d'un épargnant en " +
+      "euros. Seule compte leur <b>variation face à l'euro</b> depuis le " +
+      "début de la période, pas leur niveau : un dollar qui fait " +
+      "l'aller-retour ne laisse aucune trace. Le poids affiché est la part " +
+      "de l'indice cotée dans ces devises (dollar 72,9 %, yen 5,7 %, " +
+      "livre 3,5 %, dollar canadien 3,4 %, franc suisse 2,4 %). Les autres " +
+      "monnaies, faibles, sont supposées fixes. Les courbes des secteurs " +
+      "sont, elles, ramenées en monnaie locale : elles montrent le marché " +
+      "seul. Approximation : un même panier de devises est appliqué à " +
+      "tous les secteurs, alors que la technologie est plus américaine " +
+      "que la moyenne."
   };
 
   var LEX_PAASI = {
@@ -297,6 +309,10 @@
     return t.length > 20 ? t.slice(0, 19) + "…" : t;
   }
   function coul(v) { return v >= 0 ? "#2ecc71" : "#e74c3c"; }
+  // couleur d'une serie : la ligne de change a sa teinte propre
+  function coulS(S, i) {
+    return S.a.change ? "#ff3df5" : COULEURS[i % COULEURS.length];
+  }
 
   function prepareCanvas(cv, hauteur) {
     var l = cv.parentNode.clientWidth - 16;
@@ -329,8 +345,12 @@
       } else {
         for (var j = 0; j < m; j++) ratio.push(1);
       }
+      // la ligne de change n'a pas de part propre dans l'indice : elle
+      // ajoute seulement sa variation (poids x (ratio - 1)) au reconstruit
       return { a: a, ratio: ratio,
-               pts: ratio.map(function (r) { return a.poids * r; }) };
+               pts: ratio.map(function (r) {
+                 return a.change ? a.poids * (r - 1) : a.poids * r;
+               }) };
     });
 
     var rec = [], part = [];
@@ -340,7 +360,9 @@
       rec.push(s);
     }
     series.forEach(function (S) {
-      S.part = S.pts.map(function (p, i3) { return p / rec[i3] * 100; });
+      S.part = S.pts.map(function (p, i3) {
+        return S.a.change ? null : p / rec[i3] * 100;
+      });
       // apport cumule dans l'indice, en points : nul au premier jour
       S.contrib = S.ratio.map(function (r) { return S.a.poids * (r - 1); });
     });
@@ -433,7 +455,7 @@
     ctx.beginPath();
     ctx.moveTo(mg.g, YB(0)); ctx.lineTo(w - mg.d, YB(0)); ctx.stroke();
     W.series.forEach(function (S, s) {
-      ligne(YB, S.contrib, COULEURS[s % COULEURS.length],
+      ligne(YB, S.contrib, coulS(S, s),
             S.a.suivi ? 1.7 : 1.1, !S.a.suivi);
     });
 
@@ -455,7 +477,7 @@
       '<span><i style="background:#ffffff"></i><b>Indice réel</b></span>' +
       '<span><i style="background:#8a91a3"></i><b>reconstruit</b></span>' +
       W.series.map(function (S, n) {
-        return '<span><i style="background:' + COULEURS[n % COULEURS.length] +
+        return '<span><i style="background:' + coulS(S, n) +
                '"></i><b>' + court(S.a.libelle) + "</b> " +
                num(S.a.poids, 1) + " %" +
                (S.a.suivi ? "" : " (figé)") + "</span>";
@@ -521,7 +543,7 @@
       var lignes = W.series.map(function (S, s) {
         var perfPropre = (S.ratio[i2] / S.ratio[i1] - 1) * 100;
         var apport = (S.pts[i2] - S.pts[i1]) / baseRec * 100;
-        return { n: S.a.libelle, c: COULEURS[s % COULEURS.length],
+        return { n: S.a.libelle, c: coulS(S, s),
                  pp: perfPropre, ap: apport };
       }).sort(function (a, b) { return b.ap - a.ap; })
         .map(function (l) {
@@ -541,7 +563,7 @@
       var i = indexDepuisX(pts[0].clientX);
       curseurs = [i];
       var lg = W.series.map(function (S, s) {
-        return { n: S.a.libelle, c: COULEURS[s % COULEURS.length],
+        return { n: S.a.libelle, c: coulS(S, s),
                  ap: S.contrib[i], pa: S.part[i] };
       }).sort(function (a, b) { return b.ap - a.ap; })
         .map(function (l) {
@@ -678,10 +700,18 @@
       ctx.textAlign = "right"; ctx.textBaseline = "middle";
       ctx.fillText(court(a.nom), xLab - 8, y + 9);
 
-      ctx.fillStyle = coul(a.contrib);
       ctx.font = "700 11px -apple-system, sans-serif";
-      ctx.textAlign = lg >= 0 ? "left" : "right";
-      ctx.fillText(fmt(a.contrib), lg >= 0 ? zero + lg + 5 : zero + lg - 5, y + 9);
+      var txt = fmt(a.contrib), tl = ctx.measureText(txt).width;
+      if (lg < 0 && zero + lg - 5 - tl < xLab + 2) {
+        // barre trop longue : la valeur passe dans la barre, en blanc
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "left";
+        ctx.fillText(txt, zero + lg + 4, y + 9);
+      } else {
+        ctx.fillStyle = coul(a.contrib);
+        ctx.textAlign = lg >= 0 ? "left" : "right";
+        ctx.fillText(txt, lg >= 0 ? zero + lg + 5 : zero + lg - 5, y + 9);
+      }
 
       ctx.fillStyle = "#8a91a3";
       ctx.font = "10px -apple-system, sans-serif";
@@ -921,6 +951,10 @@
       "En haut, courbe blanche : l'indice réel, ramené à 100 au début de la " +
       "période ; courbe grise pointillée : l'indice reconstruit à partir des " +
       "secteurs. L'écart entre les deux est le résidu." +
+      (f.agregats.some(function (a) { return a.change; })
+        ? "<br>Secteurs mesurés en monnaie locale ; la ligne « Effet de " +
+          "change » porte à part la variation des devises face à l'euro."
+        : "") +
       "<br>En bas, apport cumulé de chaque secteur, en points d'indice : " +
       "poids du secteur × sa progression depuis le début de la période." +
       "<br>Pondérations relevées le " + f.poids_date +
