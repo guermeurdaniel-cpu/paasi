@@ -62,8 +62,8 @@ except ImportError:
     import requests as creq
     HAVE_CFFI = False
 
-RANGE = "6mo"
-GARDE_JOURS = 68
+RANGE = "2y"           # assez long pour l'historique complet de Label Equilibre
+GARDE_JOURS = 68       # ~3 mois ; un fonds peut demander "garde": None = tout
 OUT_FILE = "attribution.json"
 POIDS_DATE = "2026-11-30"
 
@@ -154,6 +154,7 @@ EQUILIBRE = {
                "mes-actions/main/history.json",
     "ref_cle": "QS0009080746",
     "poids_date": "indice de reference du fonds (fixe)",
+    "garde": None,          # tout l'historique de VL (depuis le 18/06/2026)
     "controles": [],
     "agregats": [
         ("Actions monde — MSCI World",       25.0, [("EUNL.DE", 1.0, None)]),
@@ -302,7 +303,8 @@ def traiter(fonds):
         ref = yahoo(fonds["ref_ticker"])
     if len(ref) < 30:
         raise RuntimeError(f"Serie {fonds['ref_ticker']} trop courte")
-    calendrier = sorted(ref)[-GARDE_JOURS:]
+    garde = fonds.get("garde", GARDE_JOURS)
+    calendrier = sorted(ref) if garde is None else sorted(ref)[-garde:]
     prix_ref = [round(ref[d], 4) for d in calendrier]
     n = len(calendrier)
 
