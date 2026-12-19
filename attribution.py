@@ -37,6 +37,16 @@ d'actions, selection ISR, frais), et non une erreur de reconstruction.
 
 Un ticker peut s'ecrire "A|B" : B est un secours si A ne repond pas.
 
+EFFET DE CHANGE (page World seulement) : les ETF sectoriels sont cotes en
+euros, donc leur cours melange le marche et la monnaie. Si un fonds porte
+une cle "change", le script construit un panier de devises pondere comme
+l'indice, ramene chaque secteur en monnaie locale (cours en euros divise
+par le panier) et ajoute une ligne "Effet de change" marquee change=True.
+Son poids est la part de l'indice cotee dans ces devises ; sa courbe est
+la variation du panier face a l'euro depuis le debut de la fenetre. Les
+devises non retenues (euro, dollar australien, couronnes...) sont
+considerees comme fixes : leur effet, faible, tombe dans le residu.
+
 Sortie : attribution.json
 """
 
@@ -130,6 +140,10 @@ WORLD = {
         ("Services publics",              2.61, [("XDWU.DE", 1.0, None)]),
         ("Autres (immobilier, divers)",   1.66, []),
     ],
+    # Poids pays de la fiche MSCI World au 30/11/2026. Ticker EURxxx=X :
+    # unites de devise pour 1 euro.
+    "change": [("EURUSD=X", 72.85), ("EURJPY=X", 5.67), ("EURGBP=X", 3.52),
+               ("EURCAD=X", 3.42), ("EURCHF=X", 2.37)],
 }
 
 EQUILIBRE = {
@@ -257,6 +271,27 @@ def synthetique(termes, calendrier):
     return cours, None
 
 
+def panier(devises, calendrier, base):
+    """Valeur en euros d'un panier de devises, 1 au premier jour.
+
+    base = 100 : chaque devise compte pour son poids dans l'indice entier
+    (le reste est suppose fixe) ; base = None : panier normalise sur les
+    seules devises listees."""
+    tot = sum(w for _, w in devises)
+    den = base if base else tot
+    parts = []
+    for t, w in devises:
+        s = aligner(yahoo(t), calendrier)
+        if s is None:
+            return None
+        parts.append((w / den, [1.0 / x for x in s]))
+    niveau, out = 1.0, [1.0]
+    for i in range(1, len(calendrier)):
+        niveau *= 1 + sum(c * (v[i] / v[i - 1] - 1) for c, v in parts)
+        out.append(niveau)
+    return out
+
+
 # ----------------------------------------------------------------------
 def traiter(fonds):
     print(f"\n=== {fonds['nom']} ===", flush=True)
@@ -272,6 +307,12 @@ def traiter(fonds):
     n = len(calendrier)
 
     resultats, somme, poids_fige = [], 0.0, 0.0
+
+    devises = fonds.get("change")
+    plein = panier(devises, calendrier, 100) if devises else None
+    if devises and plein is None:
+        print("    [!] panier de devises indisponible : secteurs en euros",
+              flush=True)
 
     for libelle, poids, termes in fonds["agregats"]:
         item = {"libelle": libelle, "poids": poids,
@@ -293,12 +334,28 @@ def traiter(fonds):
             resultats.append(item)
             continue
 
+        if plein:
+            cours = [c / b for c, b in zip(cours, plein)]   # monnaie locale
+
         perf = (cours[-1] / cours[0] - 1) * 100.0
         contrib = poids * perf / 100.0
         somme += contrib
         item.update({"suivi": True, "cours": [round(v, 5) for v in cours],
                      "perf_pct": round(perf, 2), "contrib": round(contrib, 3)})
         resultats.append(item)
+
+    if plein:
+        seul = panier(devises, calendrier, None)
+        poids = round(sum(w for _, w in devises), 2)
+        perf = (seul[-1] - 1) * 100.0
+        contrib = poids * perf / 100.0
+        somme += contrib
+        resultats.append({
+            "libelle": "Effet de change — dollar, yen, livre…",
+            "poids": poids, "change": True,
+            "instruments": [t for t, _ in devises], "suivi": True,
+            "cours": [round(100.0 * v, 5) for v in seul],
+            "perf_pct": round(perf, 2), "contrib": round(contrib, 3)})
 
     controles = {}
     for sym in fonds.get("controles", []):
@@ -322,7 +379,8 @@ def traiter(fonds):
     for k, v in controles.items():
         print(f"    [controle] {k} {v:+.2f} %", flush=True)
     print(f"  [verif] somme des poids "
-          f"{sum(r['poids'] for r in resultats):.2f} %", flush=True)
+          f"{sum(r['poids'] for r in resultats if not r.get('change')):.2f} %",
+          flush=True)
 
     return {
         "cle": fonds["cle"],
