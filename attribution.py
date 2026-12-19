@@ -20,8 +20,12 @@ Cela permet deux choses qu'un simple ticker ne permettait pas :
     massivement TSMC, Samsung et SK Hynix.
 
 POIDS : saisis a la main, aucun acces iShares (leurs pages bloquent les
-        serveurs GitHub). Releves des 07 et 12/08/2026.
-        A refaire vers debut novembre 2026.
+        serveurs GitHub). Mise a jour du 19/12/2026 :
+          - indices : fiches MSCI au 30/11/2026 (MSCI World USD et
+            MSCI Emerging Markets Asia USD), poids pays, secteurs et
+            premieres lignes pris directement sur l'indice ;
+          - megacaps dans les ETF pays : justETF au 30/10/2026.
+        A refaire vers debut mars 2027 (fiches MSCI fin fevrier).
 
 Sortie : attribution.json
 """
@@ -41,23 +45,24 @@ except ImportError:
 RANGE = "6mo"
 GARDE_JOURS = 68
 OUT_FILE = "attribution.json"
-POIDS_DATE = "2026-08-12"
+POIDS_DATE = "2026-11-30"
 
 TWD, KRW = "EURTWD=X", "EURKRW=X"
 
 # ----------------------------------------------------------------------
-# Poids des megacaps DANS L'ETF pays (releve justETF du 12/08/2026).
+# Poids des megacaps DANS L'ETF pays (releve justETF au 30/10/2026).
 # Ce sont eux qui comptent, pas les plafonds theoriques : entre deux
 # reequilibrages le poids derive sous le plafond.
 # ----------------------------------------------------------------------
-ETF_TSMC = 0.2925                    # TSMC dans iShares MSCI Taiwan
-ETF_SS, ETF_SK = 0.3165, 0.1835      # Samsung (ord+pref) et SK Hynix dans Amundi Korea
+ETF_TSMC = 0.3141                    # TSMC dans iShares MSCI Taiwan
+ETF_SS, ETF_SK = 0.3190, 0.1717      # Samsung (ord 28.16 + pref 3.74) et SK Hynix dans Amundi Korea
 
-kTW = 1.0 / (1.0 - ETF_TSMC)                 # 1.4134
-kKR = 1.0 / (1.0 - ETF_SS - ETF_SK)          # 2.0000
+kTW = 1.0 / (1.0 - ETF_TSMC)                 # 1.4579
+kKR = 1.0 / (1.0 - ETF_SS - ETF_SK)          # 1.9635
 
-# Poids relatifs dans la memoire coreenne : Samsung 8.62, SK Hynix 5.57
-MEM_SS = (7.64 + 0.98) / (7.64 + 0.98 + 5.57)
+# Poids relatifs dans la memoire coreenne (indice au 30/11/2026) :
+# Samsung 7.50 + pref 1.05 = 8.55, SK Hynix 5.72
+MEM_SS = (7.50 + 1.05) / (7.50 + 1.05 + 5.72)
 MEM_SK = 1.0 - MEM_SS
 
 PAASI = {
@@ -67,32 +72,32 @@ PAASI = {
     "controles": ["CEBL.DE"],
     "agregats": [
         # TSMC seul : premier moteur de l'indice a lui tout seul
-        ("TSMC — fonderie", 18.33,
+        ("TSMC — fonderie", 18.90,
          [("2330.TW", 1.0, TWD)]),
 
-        # Chaine IA taiwanaise = ETF Taiwan moins TSMC (Taiwan 32.90 - 18.33)
-        ("Chaine IA taiwanaise", 14.57,
+        # Chaine IA taiwanaise = ETF Taiwan moins TSMC (Taiwan 33.12 - 18.90)
+        ("Chaine IA taiwanaise", 14.22,
          [("ITWN.AS", kTW, None), ("2330.TW", -ETF_TSMC * kTW, TWD)]),
 
         # Memoire coreenne : Samsung (ord + pref) et SK Hynix
-        ("Memoire coreenne", 14.19,
+        ("Memoire coreenne", 14.27,
          [("005930.KS", MEM_SS, KRW), ("000660.KS", MEM_SK, KRW)]),
 
-        # Coree hors memoire = ETF Coree moins les deux megacaps (22.74 - 14.19)
-        ("Coree hors memoire", 8.55,
+        # Coree hors memoire = ETF Coree moins les deux megacaps (22.09 - 14.27)
+        ("Coree hors memoire", 7.82,
          [("KRW.PA", kKR, None),
           ("005930.KS", -ETF_SS * kKR, KRW),
           ("000660.KS", -ETF_SK * kKR, KRW)]),
 
-        # Chine offshore 21.82 + ligne actions A 4.46 : ICGA couvre les deux
-        ("Chine — plateformes et banques", 26.28,
+        # Chine 24.69 (actions A comprises dans l'indice) : ICGA couvre le tout
+        ("Chine — plateformes et banques", 24.69,
          [("ICGA.DE", 1.0, None)]),
 
-        ("Inde — banques et consommation", 14.20,
+        ("Inde — banques et consommation", 16.89,
          [("PINR.PA", 1.0, None)]),
 
-        # Thailande 1.22 + Malaisie 1.14 + divers 0.97 + liquidites 0.54
-        ("Reste (ASEAN, divers)", 3.87, []),
+        # Thailande 1.17 + autres pays (Malaisie, Indonesie, Philippines) 2.05
+        ("Reste (ASEAN, divers)", 3.22, []),
     ],
 }
 
@@ -102,17 +107,18 @@ WORLD = {
     "ref_ticker": "WPEA.PA",
     "controles": ["EUNL.DE"],
     "agregats": [
-        ("Technologie",                  29.75, [("XDWT.DE", 1.0, None)]),
-        ("Finance",                      16.44, [("XDWF.DE", 1.0, None)]),
-        ("Industrie",                    11.42, [("XDWI.DE", 1.0, None)]),
-        ("Sante",                         9.00, [("XDWH.DE", 1.0, None)]),
-        ("Consommation discretionnaire",  8.97, [("XDWC.DE", 1.0, None)]),
-        ("Telecoms et medias",            7.97, [("XDWS.DE", 1.0, None)]),
-        ("Consommation de base",          4.94, [("XDWY.DE", 1.0, None)]),
-        ("Energie",                       3.76, [("XDW0.DE", 1.0, None)]),
-        ("Materiaux",                     3.32, [("XDWM.DE", 1.0, None)]),
-        ("Services publics",              2.39, [("XDWU.DE", 1.0, None)]),
-        ("Autres (immobilier, divers)",   2.04, []),
+        # Fiche MSCI World (USD) au 30/11/2026
+        ("Technologie",                  27.78, [("XDWT.DE", 1.0, None)]),
+        ("Finance",                      16.48, [("XDWF.DE", 1.0, None)]),
+        ("Industrie",                    10.92, [("XDWI.DE", 1.0, None)]),
+        ("Sante",                        10.43, [("XDWH.DE", 1.0, None)]),
+        ("Consommation discretionnaire",  9.35, [("XDWC.DE", 1.0, None)]),
+        ("Telecoms et medias",            7.75, [("XDWS.DE", 1.0, None)]),
+        ("Consommation de base",          5.61, [("XDWY.DE", 1.0, None)]),
+        ("Energie",                       4.19, [("XDW0.DE", 1.0, None)]),
+        ("Materiaux",                     3.20, [("XDWM.DE", 1.0, None)]),
+        ("Services publics",              2.61, [("XDWU.DE", 1.0, None)]),
+        ("Autres (immobilier, divers)",   1.66, []),
     ],
 }
 
