@@ -106,7 +106,7 @@
 </div>
 
 <div class="kpis" id="kpis" style="display:none">
-  <div class="kpi"><div class="v" id="kPerf">–</div><div class="l">WPEA sur la période</div></div>
+  <div class="kpi"><div class="v" id="kPerf">–</div><div class="l" id="kLab">Fonds sur la période</div></div>
   <div class="kpi"><div class="v" id="kSum">–</div><div class="l">Somme des contributions</div></div>
   <div class="kpi"><div class="v" id="kRes">–</div><div class="l">Résidu (pts)</div></div>
 </div>
@@ -231,8 +231,8 @@
 
   var LEX_PAASI = {
     "TSMC — fonderie":
-      "Taiwan Semiconductor à lui seul : <b>18,3 % de l'indice</b>, le plus " +
-      "gros poids de très loin, et environ 56 % du compartiment taïwanais. " +
+      "Taiwan Semiconductor à lui seul : <b>18,9 % de l'indice</b>, le plus " +
+      "gros poids de très loin, et environ 57 % du compartiment taïwanais. " +
       "Fondeur de presque tous les processeurs avancés, il commande le cycle " +
       "des semi-conducteurs mondial. Suivi par son action à Taipei, " +
       "convertie en euros.",
@@ -242,12 +242,12 @@
       "<b>Accton</b>, <b>Unimicron</b>. Conception de puces, assemblage, " +
       "test, alimentation et connectique des serveurs. Reconstitué en " +
       "retranchant TSMC de l'ETF Taïwan, dont l'indice plafonné ne lui " +
-      "donne que 29 % au lieu de 56 %.",
+      "donne que 31 % au lieu de 57 %.",
     "Memoire coreenne":
       "<b>Samsung Electronics</b> et <b>SK Hynix</b>, ordinaires et " +
       "préférence confondues. Mémoire vive et mémoire à haute bande " +
       "passante, le goulot d'étranglement de l'IA. Deux titres qui font " +
-      "<b>14,2 % de l'indice</b> et l'essentiel de la volatilité coréenne.",
+      "<b>14,3 % de l'indice</b> et l'essentiel de la volatilité coréenne.",
     "Coree hors memoire":
       "Le reste de la Corée : <b>Hyundai</b>, <b>KB Financial</b>, " +
       "<b>Shinhan</b>, <b>Doosan Enerbility</b>, <b>Samsung C&amp;T</b>. " +
@@ -259,7 +259,7 @@
       "<b>Alibaba</b>, <b>Xiaomi</b>, <b>Meituan</b>, <b>PDD</b>, " +
       "<b>NetEase</b> d'un côté ; <b>China Construction Bank</b>, " +
       "<b>ICBC</b>, <b>Bank of China</b>, <b>Ping An</b> de l'autre. " +
-      "Deuxième poids de l'indice à 26,3 %. Son ETF n'est pas plafonné, " +
+      "Deuxième poids de l'indice à 24,7 %. Son ETF n'est pas plafonné, " +
       "donc aucune correction n'est nécessaire.",
     "Inde — banques et consommation":
       "<b>HDFC Bank</b>, <b>ICICI</b>, <b>Reliance</b>, <b>Infosys</b>, " +
@@ -268,7 +268,7 @@
       "l'indice qui ne soit pas un pari sur les semi-conducteurs. Suivi " +
       "par l'ETF PEA Inde, dont la réplication synthétique traîne un peu.",
     "Reste (ASEAN, divers)":
-      "Thaïlande, Malaisie, Indonésie et liquidités. Trop peu et trop " +
+      "Thaïlande, Malaisie, Indonésie et Philippines. Trop peu et trop " +
       "dispersé pour justifier un instrument : figé, son évolution réelle " +
       "tombe dans le résidu."
   };
@@ -904,6 +904,7 @@
     };
 
     $("titre").textContent = TITRES[CLE];
+    $("kLab").textContent = f.ref_ticker + " sur la période";
     var LEX = LEXIQUES[CLE] || {};
     $("lexBody").innerHTML = f.agregats.map(function (a) {
       var t = LEX[a.libelle];
