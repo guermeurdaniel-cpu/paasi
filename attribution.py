@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-paasi / attribution.py — pourquoi WPEA et PAASI montent ou baissent.
+paasi / attribution.py — pourquoi WPEA, PAASI et Label Equilibre montent ou
+baissent.
 
 Le script ne calcule aucune fenetre : il livre ~3 mois de cours bruts alignes
 sur un calendrier commun. La page choisit sa periode et recalcule tout.
@@ -26,6 +27,15 @@ POIDS : saisis a la main, aucun acces iShares (leurs pages bloquent les
             premieres lignes pris directement sur l'indice ;
           - megacaps dans les ETF pays : justETF au 30/10/2026.
         A refaire vers debut mars 2027 (fiches MSCI fin fevrier).
+
+LABEL EQUILIBRE ESR (PEG, QS0009080746) : la reference n'est pas un ticker
+Yahoo mais la valeur liquidative du fonds, deja relevee par le depot
+mes-actions (history.json). Poids = indice de reference officiel du fonds,
+fixe : 25 % MSCI World + 25 % MSCI EMU + 50 % Bloomberg Euro Aggregate.
+Le residu mesure donc l'ecart de gestion (allocation tactique 35-65 %
+d'actions, selection ISR, frais), et non une erreur de reconstruction.
+
+Un ticker peut s'ecrire "A|B" : B est un secours si A ne repond pas.
 
 Sortie : attribution.json
 """
@@ -122,7 +132,24 @@ WORLD = {
     ],
 }
 
-FONDS = [WORLD, PAASI]
+EQUILIBRE = {
+    "cle": "equilibre",
+    "nom": "Amundi Label Equilibre ESR",
+    "ref_ticker": "Label Équilibre",
+    "ref_url": "https://raw.githubusercontent.com/guermeurdaniel-cpu/"
+               "mes-actions/main/history.json",
+    "ref_cle": "QS0009080746",
+    "poids_date": "indice de reference du fonds (fixe)",
+    "controles": [],
+    "agregats": [
+        ("Actions monde — MSCI World",       25.0, [("EUNL.DE", 1.0, None)]),
+        ("Actions zone euro — MSCI EMU",     25.0, [("SXR7.DE", 1.0, None)]),
+        ("Obligations euro — Euro Aggregate", 50.0,
+         [("SYBA.DE|EUN4.DE", 1.0, None)]),
+    ],
+}
+
+FONDS = [WORLD, PAASI, EQUILIBRE]
 
 
 # ----------------------------------------------------------------------
@@ -168,6 +195,25 @@ def yahoo(symbol):
     return serie
 
 
+def serie_url(url, cle):
+    """Valeurs liquidatives publiees en JSON : {cle: [{date, value}, ...]}."""
+    print(f"  [vl] {cle}", flush=True)
+    r = creq.get(url, timeout=20)
+    if r.status_code != 200:
+        raise RuntimeError(f"VL {cle} : HTTP {r.status_code}")
+    return {p["date"]: float(p["value"]) for p in r.json().get(cle, [])
+            if p.get("value") is not None}
+
+
+def premier_dispo(ticker):
+    """Premiere serie non vide parmi "A|B|..." ; renvoie (symbole, serie)."""
+    for sym in ticker.split("|"):
+        s = yahoo(sym)
+        if s:
+            return sym, s
+    return ticker, {}
+
+
 def aligner(serie, calendrier):
     """Projette sur le calendrier commun en reportant la derniere cloture."""
     out, dernier = [], None
@@ -183,7 +229,7 @@ def aligner(serie, calendrier):
 
 def cours_en_euros(ticker, fx, calendrier):
     """Cours alignes, convertis en euros si un ticker de change est donne."""
-    c = aligner(yahoo(ticker), calendrier)
+    c = aligner(premier_dispo(ticker)[1], calendrier)
     if c is None:
         return None
     if fx:
@@ -215,7 +261,10 @@ def synthetique(termes, calendrier):
 def traiter(fonds):
     print(f"\n=== {fonds['nom']} ===", flush=True)
 
-    ref = yahoo(fonds["ref_ticker"])
+    if fonds.get("ref_url"):
+        ref = serie_url(fonds["ref_url"], fonds["ref_cle"])
+    else:
+        ref = yahoo(fonds["ref_ticker"])
     if len(ref) < 30:
         raise RuntimeError(f"Serie {fonds['ref_ticker']} trop courte")
     calendrier = sorted(ref)[-GARDE_JOURS:]
@@ -226,7 +275,7 @@ def traiter(fonds):
 
     for libelle, poids, termes in fonds["agregats"]:
         item = {"libelle": libelle, "poids": poids,
-                "instruments": [t[0] for t in termes]}
+                "instruments": [premier_dispo(t[0])[0] for t in termes]}
 
         if not termes:
             poids_fige += poids
@@ -279,7 +328,7 @@ def traiter(fonds):
         "cle": fonds["cle"],
         "nom": fonds["nom"],
         "ref_ticker": fonds["ref_ticker"],
-        "poids_date": POIDS_DATE,
+        "poids_date": fonds.get("poids_date", POIDS_DATE),
         "dates": calendrier,
         "prix_ref": prix_ref,
         "perf_ref_pct": round(perf_ref, 2),
