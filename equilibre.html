@@ -223,12 +223,20 @@
   // ==================================================================
   // Calcul de la fenetre choisie
   // ==================================================================
-  var MOIS = 3;           // 1, 2 ou 3
+  var MOIS = 3;           // 1 a MOIS_MAX ; MOIS_MAX = tout l'historique
+  var MOIS_MAX = 3;
+
+  // nombre de crans du curseur : un par mois, le dernier couvre tout
+  function crans(f) { return Math.max(1, Math.ceil((f.dates.length - 1) / 22)); }
+  function libPeriode(f) {
+    return MOIS >= MOIS_MAX ? "depuis le " + jour(f.dates[0])
+                            : MOIS + " mois";
+  }
 
   function fenetre(f) {
     var n = f.dates.length;
     // ~22 cotations par mois
-    var voulu = Math.round(MOIS * 22);
+    var voulu = MOIS >= MOIS_MAX ? n : Math.round(MOIS * 22);
     var i0 = Math.max(0, n - 1 - voulu);
     var dates = f.dates.slice(i0);
     var m = dates.length;
@@ -623,7 +631,8 @@
     var porte = l.filter(function (a) { return a.contrib >= 0; });
     var freine = l.filter(function (a) { return a.contrib < 0; }).reverse();
 
-    var s = "Sur " + MOIS + " mois, " + f.ref_ticker +
+    var s = (MOIS >= MOIS_MAX ? "Depuis le " + jour(f.dates[0])
+                              : "Sur " + MOIS + " mois") + ", " + f.ref_ticker +
             ' fait <b class="' + classe(W.perfReel) + '">' +
             fmt(W.perfReel) + " %</b>, contre " + fmt(W.somme) +
             " % pour son indice de référence. ";
@@ -809,9 +818,14 @@
                          ' <button id="rec">↻</button>';
     $("rec").onclick = charge;
 
+    MOIS_MAX = crans(f);
+    MOIS = Math.min(MOIS, MOIS_MAX);
+    $("slPeriode").max = MOIS_MAX;
+    $("slPeriode").value = MOIS;
+    $("lbPeriode").textContent = libPeriode(f);
     $("slPeriode").oninput = function () {
       MOIS = parseInt(this.value, 10);
-      $("lbPeriode").textContent = MOIS + (MOIS > 1 ? " mois" : " mois");
+      $("lbPeriode").textContent = libPeriode(f);
       majPeriode();
     };
 
